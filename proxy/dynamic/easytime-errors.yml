@@ -1,0 +1,41 @@
+http:
+  routers:
+    easytime-wildcard-fallback:
+      entryPoints:
+        - https
+      rule: HostRegexp(`^.+\.easytime\.se$`)
+      priority: -900
+      middlewares:
+        - easytime-fallback-redirect
+      service: noop@internal
+      tls:
+        certResolver: letsencrypt
+
+  middlewares:
+    easytime-fallback-redirect:
+      redirectRegex:
+        regex: ^https://(.+)\.easytime\.se/(.*)
+        replacement: https://fallback.easytime.se/${2}
+        permanent: false
+
+    global-maintenance:
+      errors:
+        status:
+          - "503"
+        service: fallback-service
+        query: /maintenance.html
+
+    global-errors:
+      errors:
+        status:
+          - "500-502"
+          - "504-599"
+        service: fallback-service
+        query: /500.html
+
+  services:
+    fallback-service:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://fallback.easytime.se
